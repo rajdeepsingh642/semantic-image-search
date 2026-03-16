@@ -1,0 +1,131 @@
+{
+  "name": "Semantic Indexing (CLIP + OpenSearch)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "index-images",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "name": "Webhook (Upload)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        100,
+        200
+      ],
+      "id": "webhook-1"
+    },
+    {
+      "parameters": {
+        "batchSize": 1
+      },
+      "name": "Process One by One",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        300,
+        200
+      ],
+      "id": "split-1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.1.91:8001/embed",
+        "sendBinaryData": true,
+        "binaryPropertyName": "data:file"
+      },
+      "name": "Get CLIP Embedding",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        500,
+        200
+      ],
+      "id": "http-1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fileName = $('Process One by One').item.binary.data.fileName;\nconst embedding = $json.embedding;\n\nreturn {\n  image_id: fileName,\n  image_url: `http://192.168.1.91/uploads/${fileName}`,\n  created_at: $now.toISO(),\n  embedding: embedding\n};"
+      },
+      "id": "code-1",
+      "name": "Format for OpenSearch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        650,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://192.168.1.98:9200/image_semantic/_doc",
+        "authentication": "basicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "ignoreSSLIssues": true
+        }
+      },
+      "name": "Save to OpenSearch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        850,
+        200
+      ],
+      "id": "http-2"
+    }
+  ],
+  "connections": {
+    "Webhook (Upload)": {
+      "main": [
+        [
+          {
+            "node": "Process One by One",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process One by One": {
+      "main": [
+        [
+          {
+            "node": "Get CLIP Embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get CLIP Embedding": {
+      "main": [
+        [
+          {
+            "node": "Format for OpenSearch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format for OpenSearch": {
+      "main": [
+        [
+          {
+            "node": "Save to OpenSearch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

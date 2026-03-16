@@ -1,0 +1,83 @@
+{
+  "name": "Semantic Image Search",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "search-similar",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "name": "Webhook (Search)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        100,
+        400
+      ],
+      "id": "webhook-search"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.1.91:8001/embed",
+        "sendBinaryData": true,
+        "binaryPropertyName": "data:file"
+      },
+      "name": "Get Query Embedding",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        350,
+        400
+      ],
+      "id": "http-search-clip"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://192.168.1.98:9200/image_semantic/_search",
+        "authentication": "basicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"size\": 12,\n  \"query\": {\n    \"knn\": {\n      \"embedding\": {\n        \"vector\": $json.embedding,\n        \"k\": 12\n      }\n    }\n  }\n} }}",
+        "options": {
+          "ignoreSSLIssues": true
+        }
+      },
+      "name": "OpenSearch KNN Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        600,
+        400
+      ],
+      "id": "http-search-os"
+    }
+  ],
+  "connections": {
+    "Webhook (Search)": {
+      "main": [
+        [
+          {
+            "node": "Get Query Embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Query Embedding": {
+      "main": [
+        [
+          {
+            "node": "OpenSearch KNN Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
